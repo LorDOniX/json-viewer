@@ -1,0 +1,33 @@
+{
+  "name": "json-viewer",
+  "version": "2.0.0",
+  "description": "Visualise JSON objects, no dependencies",
+  "license": "MIT",
+  "author": "Roman Makudera",
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "main": "./dist/json-viewer.js",
+  "module": "./dist/json-viewer.js",
+  "types": "./dist/json-viewer.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/json-viewer.d.ts",
+      "import": "./dist/json-viewer.js"
+    }
+  },
+  "scripts": {
+    "dev": "vite --open /test/index.html",
+    "build": "vite build && tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "jsdom": "^29.1.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.5",
+    "vitest": "^5.0.5"
+  }
+}

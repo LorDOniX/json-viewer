@@ -3,30 +3,59 @@
 	<head>
 		<meta charset="utf-8" />
 		<title>Test page</title>
+		<style>
+			body.dark {
+				background: #1e1e1e;
+				color: #ddd;
+			}
 
-		<script type="text/javascript" src="../src/json-viewer.js"></script>
-		<link rel="stylesheet" type="text/css" href="../src/json-viewer.css">
+			.toolbar > * {
+				margin: 0 0.5em 0.5em 0;
+			}
+		</style>
 	</head>
 <body>
 	<h1 style="text-decoration: underline;">JSONViewer test page</h1>
 	<h2>JSON stringified value:</h2>
 	<textarea style="width: 100%; min-height: 100px;"></textarea>
 	<p>Choose action:</p>
-	<div>
+	<div class="toolbar">
 		<button type="button" class="load-json">Load JSON</button>
 		<button type="button" class="collapse">Collapse to level 1</button>
 		<button type="button" class="maxlvl">Show JSON to level 1</button>
+		<button type="button" class="demo">Load JS demo (Date, Map, Set, BigInt, circular)</button>
+		<button type="button" class="big">Load big JSON (100k items)</button>
+	</div>
+	<div class="toolbar">
+		<button type="button" class="expand-all">Expand all</button>
+		<button type="button" class="collapse-all">Collapse all</button>
+		<input type="search" class="search" placeholder="Search keys & values">
+		<span class="search-result"></span>
+		<select class="theme">
+			<option value="light">light</option>
+			<option value="dark">dark</option>
+			<option value="auto">auto</option>
+		</select>
+		<span class="copy-result"></span>
 	</div>
 	<h2>Output:</h2>
 	<div id="json"></div>
-	<script>
+	<script type="module">
+		import JSONViewer from "../src/json-viewer.ts";
+
+		const $ = selector => document.querySelector(selector);
+
 		let jsonObj = {};
-		const jsonViewer = new JSONViewer();
+		const jsonViewer = new JSONViewer({
+			onCopy: (text, kind) => {
+				$(".copy-result").textContent = "Copied " + kind + ": " + text.slice(0, 50);
+			},
+		});
 		const elem = jsonViewer.getContainer();
 
-		document.querySelector("#json").append(elem);
+		$("#json").append(elem);
 
-		const textarea = document.querySelector("textarea");
+		const textarea = $("textarea");
 
 		textarea.value = JSON.stringify({
 			key1: "<script>alert('no xss!')<\/script>",
@@ -49,7 +78,8 @@
 				c: {
 					d: 4
 				}
-			}
+			},
+			"key with \"quotes\"": "line\nbreak"
 		});
 
 		// textarea value to JSON object
@@ -64,24 +94,73 @@
 			}
 		};
 
+		// measure render time
+		const show = (value, options) => {
+			const start = performance.now();
+
+			jsonViewer.showJSON(value, options);
+			$(".search").value = "";
+			$(".search-result").textContent = "rendered in " + Math.round(performance.now() - start) + " ms";
+		};
+
 		// load default value
 		setJSON();
 
-		const loadJsonBtn = document.querySelector("button.load-json");
-		const collapseBtn = document.querySelector("button.collapse");
-		const maxlvlBtn = document.querySelector("button.maxlvl");
-
-		loadJsonBtn.addEventListener("click", () => {
+		$("button.load-json").addEventListener("click", () => {
 			setJSON();
-			jsonViewer.showJSON(jsonObj);
+			show(jsonObj);
 		});
 
-		collapseBtn.addEventListener("click", () => {
-			jsonViewer.showJSON(jsonObj, null, 1);
+		$("button.collapse").addEventListener("click", () => {
+			show(jsonObj, { collapseAt: 1 });
 		});
 
-		maxlvlBtn.addEventListener("click", () => {
-			jsonViewer.showJSON(jsonObj, 1);
+		$("button.maxlvl").addEventListener("click", () => {
+			show(jsonObj, { maxLvl: 1 });
+		});
+
+		$("button.demo").addEventListener("click", () => {
+			const demo = {
+				date: new Date(),
+				invalidDate: new Date(NaN),
+				big: 12345678901234567890n,
+				regexp: /^json-viewer$/i,
+				fn: function hello() {},
+				symbol: Symbol("id"),
+				map: new Map([["a", 1], [2, { b: true }]]),
+				set: new Set(["x", "y"]),
+				sparse: [1, , 3],
+			};
+
+			demo.self = demo;
+			show(demo);
+		});
+
+		$("button.big").addEventListener("click", () => {
+			jsonObj = Array.from({ length: 100000 }, (_, id) => ({
+				id,
+				name: "item " + id,
+				tags: ["a", "b", "c"],
+				meta: { created: "2026-01-01", active: id % 2 === 0 },
+			}));
+			show(jsonObj, { collapseAt: 1 });
+		});
+
+		$("button.expand-all").addEventListener("click", () => jsonViewer.expandAll());
+		$("button.collapse-all").addEventListener("click", () => jsonViewer.collapseAll());
+
+		$(".search").addEventListener("input", event => {
+			const count = jsonViewer.search(event.target.value);
+
+			$(".search-result").textContent = event.target.value ? count + " matches" : "";
+		});
+
+		$(".theme").addEventListener("change", event => {
+			const theme = event.target.value;
+			const dark = theme === "dark" || (theme === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
+
+			jsonViewer.setTheme(theme);
+			document.body.classList.toggle("dark", dark);
 		});
 	</script>
 	</body>
